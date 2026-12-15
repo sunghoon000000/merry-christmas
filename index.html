@@ -54,15 +54,17 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 16px 30p
   <section id="photo" hidden>
     <div class="card">
       <img id="finalImg" alt="완성된 네컷 사진">
-      <button class="btn" id="saveFinal" type="button">네컷 사진 저장</button>
+      <button class="btn" id="saveFinal" type="button">네컷 사진 다운로드</button>
+      <button class="btn sub" id="shareFinal" type="button" hidden>공유 · 사진 앱에 저장</button>
     </div>
-    <p id="saveTip">버튼이 안 되면 사진을 꾹 눌러서 저장하세요.</p>
+    <p id="saveTip">다운로드가 안 되면 사진을 꾹 눌러서 저장하세요.</p>
     <div id="vidWrap" hidden>
       <h2>찍는 모습 영상</h2>
       <div class="card">
         <div class="wait" id="vidWait" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="vidWaitText">영상 만드는 중이에요…</span></div>
         <video id="vid" playsinline muted loop autoplay hidden aria-label="네컷을 찍는 모습 영상"></video>
-        <button class="btn" id="saveVid" type="button" hidden>영상 저장</button>
+        <button class="btn" id="saveVid" type="button" hidden>영상 다운로드</button>
+        <button class="btn sub" id="shareVid" type="button" hidden>공유 · 사진 앱에 저장</button>
       </div>
     </div>
     <div id="cutsWrap" hidden>
@@ -103,14 +105,20 @@ function toFile(dataUrl,name){
   const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   return new File([u],name,{type:mime});
 }
-async function save(dataUrl,name){
-  const file=toFile(dataUrl,name);
-  // 휴대폰에서는 공유 창의 '이미지 저장'이 사진 앱으로 바로 저장돼요
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==='AbortError')return}
-  }
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+// 다운로드: 파일로 바로 받기 (안드로이드는 다운로드/갤러리, 아이폰은 '파일' 앱의 다운로드 폴더)
+function download(dataUrl,name){
+  const file=toFile(dataUrl,name),a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+}
+// 공유: 공유 창에서 '이미지 저장'/'비디오 저장'을 누르면 사진 앱에 바로 들어감 (아이폰에 특히 편함)
+function canShareFile(dataUrl,name){try{return !!(navigator.canShare&&navigator.canShare({files:[toFile(dataUrl,name)]}))}catch(e){return false}}
+async function share(dataUrl,name){
+  try{await navigator.share({files:[toFile(dataUrl,name)]})}catch(e){if(!e||e.name!=='AbortError')download(dataUrl,name)}
+}
+function wire(btnDl,btnSh,dataUrl,name){
+  btnDl.onclick=()=>download(dataUrl,name);
+  if(canShareFile(dataUrl,name)){btnSh.hidden=false;btnSh.onclick=()=>share(dataUrl,name)}
 }
 
 async function main(){
@@ -119,14 +127,15 @@ async function main(){
   try{f=await getImg(id)}catch(e){message('사진을 불러오지 못했어요','인터넷 연결을 확인하고 다시 열어 주세요.');return}
   if(f.closed){message('사진 받는 기간이 끝났어요','축제 사진은 12월 31일까지만 받을 수 있어요.');return}
   if(f.missing){message('사진을 찾을 수 없어요','방금 찍었다면 잠시 뒤 다시 열어 보세요. 계속 안 되면 부스에 말해 주세요.');return}
-  $('#finalImg').src=f.url;$('#saveFinal').onclick=()=>save(f.url,`dowon4cut_${id}.jpg`);show('photo');
+  $('#finalImg').src=f.url;wire($('#saveFinal'),$('#shareFinal'),f.url,`dowon4cut_${id}.jpg`);show('photo');
+  if(IOS)$('#saveTip').textContent='아이폰은 다운로드하면 \'파일\' 앱에 저장돼요. 사진 앱에 넣으려면 \'공유 · 사진 앱에 저장\' → \'이미지 저장\'을 누르세요.';
   loadVideo();
   const cuts=await Promise.all([1,2,3,4].map(n=>getImg(`${id}-${n}`).catch(()=>({missing:true}))));
   const box=$('#cuts');
   cuts.forEach((c,i)=>{if(!c.url)return;
     const card=document.createElement('div');card.className='card';
     const im=document.createElement('img');im.src=c.url;im.alt=`${i+1}번째 컷`;
-    const b=document.createElement('button');b.type='button';b.className='btn sub';b.textContent=`${i+1}번 저장`;b.onclick=()=>save(c.url,`dowon4cut_${id}_${i+1}.jpg`);
+    const b=document.createElement('button');b.type='button';b.className='btn sub';b.textContent=`${i+1}번 저장`;b.onclick=()=>download(c.url,`dowon4cut_${id}_${i+1}.jpg`);
     card.append(im,b);box.append(card)});
   $('#cutsWrap').hidden=!box.children.length;
 }
@@ -138,7 +147,7 @@ async function loadVideo(){
     let u='';try{u=await getVideo()}catch(e){}
     if(u){const file=toFile(u,'v');const src=URL.createObjectURL(file),v=$('#vid');v.src=src;v.hidden=false;$('#vidWait').hidden=true;
       v.play().catch(()=>{});const ext=file.type.includes('mp4')?'mp4':'webm';
-      const b=$('#saveVid');b.hidden=false;b.onclick=()=>save(u,`dowon4cut_${id}.${ext}`);return}
+      const b=$('#saveVid');b.hidden=false;wire(b,$('#shareVid'),u,`dowon4cut_${id}.${ext}`);return}
     await new Promise(r=>setTimeout(r,4000));
   }
   $('#vidWrap').hidden=true; // 영상이 없는 사진(영상 끈 부스 등)은 그냥 숨김
