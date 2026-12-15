@@ -2,7 +2,8 @@ rules_version = '2';
 
 // 도원네컷 — Firestore 보안 규칙
 // - 부스 노트북이 찍은 사진을 booth/{id}에 올려요 (익명 로그인 필요).
-//   완성본은 booth/{12자리 id}, 한 컷 원본은 booth/{id}-1 ~ -4.
+//   완성본은 booth/{12자리 id}, 한 컷 원본은 booth/{id}-1 ~ -4,
+//   찍는 모습 영상은 booth/{id}-v1 ~ -v3 (영상이 커서 최대 3조각으로 나눠 올림).
 // - 사진은 주소(id)를 아는 사람만 열 수 있고, 목록 보기는 막혀 있어요.
 // - 올린 사진은 고치거나 지울 수 없어요 (지우기는 Firebase 콘솔에서).
 // - 2027-01-01 0시(KST)부터는 아무도 열 수 없어요.
@@ -19,7 +20,7 @@ service cloud.firestore {
       allow list, update, delete: if false;
       allow create: if request.auth != null
         && stillOpen()
-        && id.matches('^[A-Za-z0-9]{12}(-[1-4])?$')
+        && id.matches('^[A-Za-z0-9]{12}(-[1-4]|-v[1-3])?$')
         && request.resource.data.keys().hasOnly(['img', 'at'])
         && request.resource.data.img is string
         && request.resource.data.img.size() > 100
