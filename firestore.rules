@@ -5,7 +5,8 @@ rules_version = '2';
 //   완성본은 booth/{12자리 id}, 한 컷 원본은 booth/{id}-1 ~ -4,
 //   찍는 모습 영상은 booth/{id}-v1 ~ -v3 (영상이 커서 최대 3조각으로 나눠 올림).
 // - 사진은 주소(id)를 아는 사람만 열 수 있고, 목록 보기는 막혀 있어요.
-// - 관리자 구글 계정(kjsminki0506@gmail.com)만 admin.html에서 전체 목록을 보고 받을 수 있어요.
+// - 관리자(비밀번호 계정 admin@dowon4cut.kr)만 admin.html에서 전체 목록을 보고 받을 수 있어요.
+//   이 계정은 Firebase 콘솔에서 직접 만든 것 하나뿐이라, 같은 주소로 다른 사람이 가입할 수 없어요.
 // - 올린 사진은 고치거나 지울 수 없어요 (지우기는 Firebase 콘솔에서).
 // - 12월 24일까지만 열 수 있어요. 2026-12-25 0시(KST)부터는 관리자 말고는 아무도 열거나 올릴 수 없어요.
 // - 그 밖의 모든 문서(예전 편지 사이트 데이터 포함)는 읽기·쓰기 모두 막혀요.
@@ -17,8 +18,8 @@ service cloud.firestore {
     function stillOpen() { return request.time < timestamp.value(1798124400000); }
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == 'kjsminki0506@gmail.com'
-        && request.auth.token.email_verified == true;
+        && request.auth.token.email == 'admin@dowon4cut.kr'
+        && request.auth.token.firebase.sign_in_provider == 'password';
     }
 
     match /booth/{id} {

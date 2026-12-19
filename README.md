@@ -24,5 +24,5 @@
 
 ## 관리자 사진 보관함
 - `admin.html` (https://sunghoon000000.github.io/merry-christmas/admin.html)
-- 관리자 구글 계정으로 로그인하면 지금까지 찍은 사진이 날짜별로 보이고, 전체를 zip으로 받을 수 있어요.
+- 관리자 비밀번호 계정으로 로그인하면 지금까지 찍은 사진이 날짜별로 보이고, 전체를 zip으로 받을 수 있어요.
 - Firebase 콘솔에서 Authentication > 로그인 방법 > Google 사용, 설정 > 승인된 도메인에 `sunghoon000000.github.io` 추가가 필요해요.
