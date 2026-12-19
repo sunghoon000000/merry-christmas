@@ -44,12 +44,13 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 <body>
 <header><div class="brand"><img src="assets/logo.png" alt=""><div><b>관리자 사진 보관함</b><span>DOWON 4CUT · 운영자 전용</span></div><div class="who" id="who"></div></div></header>
 <main>
-  <section id="login" class="card center" hidden>
+  <section id="login" class="card center">
     <img src="assets/logo.png" alt="" width="80" height="80" style="border-radius:50%">
     <h1>운영자 로그인</h1>
     <p>관리자 구글 계정으로 로그인하면 지금까지 찍은 사진이 모두 보여요.</p>
     <button class="btn" id="loginBtn" type="button">구글 계정으로 로그인</button>
     <p class="err" id="loginErr"></p>
+    <p id="inappTip" hidden>앱 안의 브라우저에서는 구글 로그인이 안 돼요. 오른쪽 위 메뉴에서 'Safari로 열기'(아이폰) 또는 '다른 브라우저로 열기'를 눌러 주세요.</p>
   </section>
   <section id="denied" class="card center" hidden>
     <h1>관리자 계정이 아니에요</h1>
@@ -67,7 +68,17 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <div id="list"></div>
   </section>
 </main>
+<script>
+// 카카오톡·네이버·인스타 앱 안의 브라우저에서는 구글 로그인이 막혀서, 바깥 브라우저(크롬 등)로 다시 열기
+(function(){var ua=navigator.userAgent||'';
+  if(/KAKAOTALK/i.test(ua)){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);return}
+  if(/Android/i.test(ua)&&/(NAVER|Instagram|FBAN|FBAV|Line\/|; wv\))/i.test(ua)){
+    location.href='intent://'+location.href.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end';return}
+  if(/(NAVER|Instagram|FBAN|FBAV|Line\/)/i.test(ua))window.__inapp=1;
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>setTimeout(function(){if(!window.__ready){var e=document.getElementById('loginErr');if(e)e.textContent='로그인 기능을 불러오지 못했어요. 인터넷 연결을 확인하고, 크롬에서 새로고침해 주세요.'}},8000)</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
@@ -75,7 +86,7 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} f
 const ADMIN='kjsminki0506@gmail.com';
 const P='merry-christmas-2a270';
 const app=initializeApp({apiKey:'AIzaSyCDtK1zs1wx51eIUWbuMy1aECwTb_HBjmU',authDomain:P+'.firebaseapp.com',projectId:P});
-const auth=getAuth(app);
+const auth=getAuth(app);window.__ready=1;
 const BASE=`https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/documents/booth`;
 const $=s=>document.querySelector(s);
 const show=id=>{for(const s of ['login','denied','app'])$('#'+s).hidden=s!==id};
@@ -143,9 +154,16 @@ async function zipAll(){
   setTimeout(()=>{btn.textContent='전체 사진 zip으로 받기';btn.disabled=false;pr.style.display='none';bar.style.width='0'},4000);
 }
 
-$('#loginBtn').onclick=async()=>{$('#loginErr').textContent='';
+$('#loginBtn').onclick=async()=>{$('#loginErr').textContent='로그인 창 여는 중…';
   try{await signInWithPopup(auth,new GoogleAuthProvider())}
-  catch(e){$('#loginErr').textContent=e.code==='auth/unauthorized-domain'?'Firebase 콘솔에서 이 사이트 주소를 승인된 도메인에 추가해야 해요.':e.code==='auth/operation-not-allowed'?'Firebase 콘솔에서 Google 로그인을 사용 설정해야 해요.':e.code==='auth/popup-closed-by-user'?'':'로그인 실패: '+(e.code||e.message)}};
+  catch(e){const c=e.code||'';$('#loginErr').textContent=
+    c==='auth/unauthorized-domain'?'Firebase 콘솔 > Authentication > 설정 > 승인된 도메인에 sunghoon000000.github.io 를 추가해야 해요.':
+    c==='auth/operation-not-allowed'?'Firebase 콘솔 > Authentication > 로그인 방법에서 Google을 사용 설정해야 해요.':
+    c==='auth/popup-blocked'?'로그인 창이 막혔어요. 주소창의 팝업 차단을 풀고 다시 눌러 주세요.':
+    (c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')?'로그인 창이 닫혔어요. 다시 눌러 주세요. 계속 바로 닫히면 크롬이나 Safari로 열어 주세요.':
+    '로그인 실패: '+(c||e.message)}};
+if(window.__inapp)$('#inappTip').hidden=false;
+window.addEventListener('error',e=>{const el=$('#loginErr');if(el)el.textContent='페이지 오류: '+e.message});
 const out=()=>signOut(auth);$('#outBtn').onclick=out;$('#outBtn2').onclick=out;
 $('#reloadBtn').onclick=load;$('#zipBtn').onclick=zipAll;
 onAuthStateChanged(auth,u=>{
