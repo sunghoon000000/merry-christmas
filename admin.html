@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>도원네컷 · 관리자 사진 보관함</title>
+<meta name="theme-color" content="#0F3F78">
+<link rel="icon" href="assets/logo.png">
+<style>
+:root{--blue:#1970C1;--deep:#0F3F78;--sky:#CFE2F7;--paper:#F4F8FD;--ink:#10233F;--muted:#5E7290;--line:#D6E3F3;--red:#C2272F}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--deep);color:#fff;padding:16px 20px;padding-top:max(16px,env(safe-area-inset-top))}
+.brand{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto}
+.brand img{width:42px;height:42px;border-radius:50%;background:#fff}
+.brand b{display:block;font-size:20px;font-weight:900}
+.brand span{display:block;font-size:12px;font-weight:700;color:var(--sky);letter-spacing:1px;margin-top:2px}
+.who{margin-left:auto;font-size:13px;color:var(--sky);text-align:right}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;background:var(--blue);color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sub{background:#fff;color:var(--deep);border:1.5px solid var(--line);font-size:14px;min-height:40px}
+.btn:focus-visible{outline:3px solid #FFD23F;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar .info{color:var(--muted);font-size:14px;font-weight:700;margin-right:auto}
+.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 6px 20px rgba(16,35,63,.08)}
+.center{text-align:center;padding:48px 16px}
+.center h1{font-size:22px;color:var(--deep);margin:14px 0 8px}
+.center p{color:var(--muted);line-height:1.6;margin:6px 0 18px}
+.day{font-size:16px;font-weight:900;color:var(--deep);margin:22px 4px 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.item{background:#fff;border-radius:12px;padding:6px;box-shadow:0 4px 14px rgba(16,35,63,.07);text-decoration:none;color:inherit;display:block}
+.item .ph{aspect-ratio:2/3;border-radius:8px;background:#E9EFF7;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.item.h .ph{aspect-ratio:3/2}
+.item img{width:100%;height:100%;object-fit:contain;display:block}
+.item .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:700;padding:6px 2px 2px}
+.item .tag{color:var(--blue)}
+.prog{height:8px;border-radius:99px;background:var(--line);overflow:hidden;flex:1 1 200px;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+.err{color:var(--red);font-weight:700}
+</style>
+</head>
+<body>
+<header><div class="brand"><img src="assets/logo.png" alt=""><div><b>관리자 사진 보관함</b><span>DOWON 4CUT · 운영자 전용</span></div><div class="who" id="who"></div></div></header>
+<main>
+  <section id="login" class="card center" hidden>
+    <img src="assets/logo.png" alt="" width="80" height="80" style="border-radius:50%">
+    <h1>운영자 로그인</h1>
+    <p>관리자 구글 계정으로 로그인하면 지금까지 찍은 사진이 모두 보여요.</p>
+    <button class="btn" id="loginBtn" type="button">구글 계정으로 로그인</button>
+    <p class="err" id="loginErr"></p>
+  </section>
+  <section id="denied" class="card center" hidden>
+    <h1>관리자 계정이 아니에요</h1>
+    <p id="deniedMsg">이 계정으로는 사진 보관함을 볼 수 없어요.</p>
+    <button class="btn sub" id="outBtn2" type="button">다른 계정으로 로그인</button>
+  </section>
+  <section id="app" hidden>
+    <div class="bar">
+      <span class="info" id="count">불러오는 중…</span>
+      <div class="prog" id="prog"><i></i></div>
+      <button class="btn" id="zipBtn" type="button" disabled>전체 사진 zip으로 받기</button>
+      <button class="btn sub" id="reloadBtn" type="button">새로고침</button>
+      <button class="btn sub" id="outBtn" type="button">로그아웃</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+
+const ADMIN='kjsminki0506@gmail.com';
+const P='merry-christmas-2a270';
+const app=initializeApp({apiKey:'AIzaSyCDtK1zs1wx51eIUWbuMy1aECwTb_HBjmU',authDomain:P+'.firebaseapp.com',projectId:P});
+const auth=getAuth(app);
+const BASE=`https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/documents/booth`;
+const $=s=>document.querySelector(s);
+const show=id=>{for(const s of ['login','denied','app'])$('#'+s).hidden=s!==id};
+let shoots=[];
+
+async function api(url){
+  const t=await auth.currentUser.getIdToken();
+  const r=await fetch(url,{headers:{Authorization:'Bearer '+t}});
+  if(!r.ok)throw new Error(r.status===403?'권한이 없어요 (Firestore 규칙을 확인해 주세요)':'서버 오류 '+r.status);
+  return r.json();
+}
+// 목록: 사진 내용(img)은 빼고 이름과 시간만
+async function listAll(){
+  const docs=[];let tok='';
+  do{const j=await api(`${BASE}?pageSize=300&mask.fieldPaths=at${tok?'&pageToken='+encodeURIComponent(tok):''}`);
+    for(const d of j.documents||[])docs.push({id:d.name.split('/').pop(),at:d.fields&&d.fields.at?d.fields.at.timestampValue:''});
+    tok=j.nextPageToken||''}while(tok);
+  const m=new Map();
+  for(const d of docs){const base=d.id.slice(0,12),part=d.id.slice(13);
+    if(!m.has(base))m.set(base,{id:base,at:'',cuts:0,vid:0});const s=m.get(base);
+    if(!part){s.at=d.at;s.final=true}else if(/^[1-4]$/.test(part))s.cuts++;else if(/^v\d$/.test(part))s.vid++;
+    if(!s.at)s.at=d.at}
+  return [...m.values()].filter(s=>s.final).sort((a,b)=>b.at.localeCompare(a.at));
+}
+async function getImg(id){const j=await api(`${BASE}/${id}`);return j.fields.img.stringValue}
+const fmt=at=>{const d=new Date(at);return isNaN(d)?'':d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})};
+const dayKey=at=>{const d=new Date(at);return isNaN(d)?'날짜 없음':d.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'})};
+
+async function load(){
+  $('#count').textContent='불러오는 중…';$('#zipBtn').disabled=true;$('#list').innerHTML='';
+  try{shoots=await listAll()}catch(e){$('#count').innerHTML=`<span class="err">${e.message}</span>`;return}
+  $('#count').textContent=`촬영 ${shoots.length}번`;$('#zipBtn').disabled=!shoots.length;
+  let cur='',grid=null;
+  const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){io.unobserve(e.target);thumb(e.target)}},{rootMargin:'400px'});
+  for(const s of shoots){const k=dayKey(s.at);
+    if(k!==cur){cur=k;const h=document.createElement('div');h.className='day';h.textContent=k;$('#list').append(h);grid=document.createElement('div');grid.className='grid';$('#list').append(grid)}
+    const a=document.createElement('a');a.className='item';a.href=`./?id=${s.id}`;a.target='_blank';a.rel='noopener';a.dataset.id=s.id;
+    a.innerHTML=`<div class="ph"><span style="color:#9AA6B8;font-size:12px">불러오는 중</span></div><div class="meta"><span>${fmt(s.at)}</span><span class="tag">${s.vid?'영상 있음':''}</span></div>`;
+    grid.append(a);io.observe(a)}
+}
+async function thumb(a){
+  try{const u=await getImg(a.dataset.id);const im=new Image();im.alt='네컷 사진';im.src=u;await im.decode().catch(()=>{});
+    if(im.naturalWidth>im.naturalHeight)a.classList.add('h');const ph=a.querySelector('.ph');ph.innerHTML='';ph.append(im)}
+  catch(e){a.querySelector('.ph').innerHTML='<span class="err" style="font-size:12px">못 불러옴</span>'}
+}
+function b64(u){const s=u.slice(u.indexOf(',')+1);return s}
+async function zipAll(){
+  const btn=$('#zipBtn');btn.disabled=true;const pr=$('#prog');pr.style.display='block';const bar=pr.querySelector('i');
+  const zip=new JSZip();let n=0;
+  try{
+    for(const s of shoots){
+      const d=new Date(s.at),stamp=isNaN(d)?s.id:`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+      const dir=zip.folder(`${stamp}_${s.id}`);
+      dir.file('네컷.jpg',b64(await getImg(s.id)),{base64:true});
+      for(let i=1;i<=s.cuts;i++){try{dir.file(`컷${i}.jpg`,b64(await getImg(`${s.id}-${i}`)),{base64:true})}catch(e){}}
+      if(s.vid){try{let u='';for(let j=1;j<=s.vid;j++)u+=await getImg(`${s.id}-v${j}`);const ext=u.startsWith('data:video/mp4')?'mp4':'webm';dir.file(`영상.${ext}`,b64(u),{base64:true})}catch(e){}}
+      n++;bar.style.width=(n/shoots.length*100).toFixed(1)+'%';btn.textContent=`받는 중 ${n}/${shoots.length}`;
+    }
+    btn.textContent='압축하는 중…';
+    const blob=await zip.generateAsync({type:'blob'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`도원네컷_전체사진_${new Date().toISOString().slice(0,10)}.zip`;document.body.append(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);
+    btn.textContent='다운로드 완료';
+  }catch(e){btn.textContent='실패: '+e.message}
+  setTimeout(()=>{btn.textContent='전체 사진 zip으로 받기';btn.disabled=false;pr.style.display='none';bar.style.width='0'},4000);
+}
+
+$('#loginBtn').onclick=async()=>{$('#loginErr').textContent='';
+  try{await signInWithPopup(auth,new GoogleAuthProvider())}
+  catch(e){$('#loginErr').textContent=e.code==='auth/unauthorized-domain'?'Firebase 콘솔에서 이 사이트 주소를 승인된 도메인에 추가해야 해요.':e.code==='auth/operation-not-allowed'?'Firebase 콘솔에서 Google 로그인을 사용 설정해야 해요.':e.code==='auth/popup-closed-by-user'?'':'로그인 실패: '+(e.code||e.message)}};
+const out=()=>signOut(auth);$('#outBtn').onclick=out;$('#outBtn2').onclick=out;
+$('#reloadBtn').onclick=load;$('#zipBtn').onclick=zipAll;
+onAuthStateChanged(auth,u=>{
+  $('#who').textContent=u&&u.email?u.email:'';
+  if(!u||u.isAnonymous){show('login');return}
+  if((u.email||'').toLowerCase()!==ADMIN){$('#deniedMsg').textContent=`${u.email} 계정으로는 사진 보관함을 볼 수 없어요.`;show('denied');return}
+  show('app');load();
+});
+</script>
+</body>
+</html>
